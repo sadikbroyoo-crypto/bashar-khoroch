@@ -189,6 +189,16 @@
     <h2>জমার তালিকা</h2>
     <div id="jomaList"></div>
   </div>
+
+  <div style="background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin:14px 0">
+    <h3 style="font-size:16px;margin-bottom:6px">💾 ব্যাকআপ</h3>
+    <p style="font-size:13px;color:#666;margin-bottom:10px">সব খরচ, ধার-বাকি আর জমার হিসাব একটা JSON ফাইলে নামিয়ে রাখো। ফোন বদলালে বা ডাটা মুছে গেলে এই ফাইল দিয়ে ফিরিয়ে আনতে পারবে।</p>
+    <div style="display:flex;gap:8px">
+      <button onclick="exportBackup()" style="flex:1;padding:11px;border:none;border-radius:8px;background:#1e5631;color:#fff;font-size:15px;font-weight:600;cursor:pointer">⬇️ ব্যাকআপ ডাউনলোড করো</button>
+      <button onclick="document.getElementById('importInput').click()" style="flex:1;padding:11px;border:none;border-radius:8px;background:#1a5276;color:#fff;font-size:15px;font-weight:600;cursor:pointer">⬆️ ব্যাকআপ ফিরিয়ে আনো</button>
+    </div>
+    <input type="file" id="importInput" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
+  </div>
 </div>
 
 <script>
@@ -251,7 +261,8 @@ function saveExpense(e) {
   }
   e.target.reset();
   document.getElementById("expDate").value = today();
-  persist(); render();
+  persist();
+  render();
 }
 function editExpense(id) {
   const x = expenses.find(v => v.id === id); if (!x) return;
@@ -483,6 +494,45 @@ function render() {
     </div>`;
   }).join("") : `<div class="empty">এখনো কারো টাকা জমা নেই</div>`;
 }
+
+/* ---------- ব্যাকআপ (JSON) ---------- */
+function exportBackup() {
+  const data = { app: "BasharKhoroch", version: 1, exported: today(), expenses, loans, deposits, profile };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bashar-khoroch-backup-" + today() + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importBackup(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || (data.app && data.app !== "BasharKhoroch") || (!Array.isArray(data.expenses) && !Array.isArray(data.loans) && !Array.isArray(data.deposits))) {
+        alert("এই ফাইলটা সঠিক ব্যাকআপ না — বাসার খরচের JSON ব্যাকআপ দাও।");
+        return;
+      }
+      if (!confirm("এখনকার সব হিসাব মুছে ব্যাকআপের হিসাব বসানো হবে। ঠিক আছে তো?")) return;
+      if (Array.isArray(data.expenses)) expenses = data.expenses;
+      if (Array.isArray(data.loans)) loans = data.loans;
+      if (Array.isArray(data.deposits)) deposits = data.deposits;
+      if (data.profile) profile = data.profile;
+      persist();
+      updateProfileUI();
+      render();
+      alert("✅ ব্যাকআপ ফিরিয়ে আনা হয়েছে।");
+    } catch (e) {
+      alert("ফাইলটা পড়া যায়নি — সঠিক JSON ব্যাকআপ ফাইল দাও।");
+    }
+    input.value = "";
+  };
+  reader.readAsText(file);
+}
+
 render();
 </script>
 <div class="wrap"><p style="text-align:center;color:#888;font-size:12px;margin-top:18px">iPhone-এ অ্যাপ হিসেবে বসাতে: Safari দিয়ে খুলে Share → Add to Home Screen</p></div>
